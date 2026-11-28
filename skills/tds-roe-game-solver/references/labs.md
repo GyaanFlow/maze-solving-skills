@@ -7,6 +7,9 @@ in practice; their rules change between levels and versions, so read what you re
 Each lab page publishes its own API "for agents and scripts": `POST /maze/api/lab/<name>/<action>` with the ticket
 from the task link as a bearer token. The ticket lasts two hours. The engine handles tickets; you never need them.
 
+Before playing a lab by hand, read `ctl labs`: if it is listed as `running`, the engine is already playing it, so
+leave it. With `auto off` or `auto explore` the engine starts no new lab by itself.
+
 ## Contents
 1. API desk (live stream)  2. Bug bounty  3. Incident desk  4. Food stall  5. A new lab
 
@@ -41,7 +44,8 @@ A wrong or missing reply earns nothing and lowers a reliability multiplier; late
    send anything while it disagrees with a worked example.
 2. Write `bugs-tests.json`: `[{"input": {...}}, ...]`; expected values are filled in from your reference.
 3. `bugs check` (first check of a level is free) reports which faulty versions survived and their area.
-4. `bugs submit`.
+4. For each surviving area add tests aimed at it, read what the next check costs, and repeat while it pays.
+5. `bugs submit`.
 
 Where faults hide, in order of how often they were caught:
 - each boundary: the value, one below, one above (slab edges, "or more" against "more than")
@@ -49,6 +53,7 @@ Where faults hide, in order of how often they were caught:
 - rounding that lands exactly on a half
 - one rule combined with each category (member and non-member, each tier)
 - zero, empty lists, the largest allowed input, and the rejection case
+- inputs the rules allow but no example shows (a missing optional field, a negative adjustment): easy to overlook
 - order of operations: a case where doing tax before the discount changes the result
 
 ## 3. Incident desk

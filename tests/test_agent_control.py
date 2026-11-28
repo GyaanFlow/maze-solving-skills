@@ -289,6 +289,64 @@ class ControlRules(unittest.TestCase):
             agent.tick()
         self.assertEqual(walked, [lift])
 
+    def test_exploring_while_the_player_thinks_walks_but_opens_nothing(self):
+        sim, world, agent = self.drive()
+        agent.manual = True
+        self.assertTrue(agent.control.run("1", "auto explore")["exploring_while_you_think"])
+        start, known = world.me, len(world.objs)
+        for _ in range(150):
+            agent.tick()
+        self.assertNotEqual(world.me, start)
+        self.assertGreater(len(world.objs), known)
+        self.assertFalse({c["t"] for c in sim.commands} & {"examine", "answer", "roll", "link", "token"})
+        self.assertFalse(agent.control.run("2", "auto off")["exploring_while_you_think"])
+        here = world.me
+        for _ in range(10):
+            agent.tick()
+        self.assertEqual(world.me, here)
+        agent.control.run("3", "auto explore")
+        agent.handle_command("pause")
+        for _ in range(10):
+            agent.tick()
+        self.assertEqual(world.me, here, "the user's pause stops the walk")
+
+    def test_exploring_while_you_think_never_crosses_a_door_that_shuts_behind_you(self):
+        crossed, stayed = [], 0
+        for seed in range(1, 9):
+            sim, world, agent = build(seed, traps=0)
+            agent.desk = Desk(tempfile.mkdtemp())
+            agent.conn.connect()
+            agent.wait_until_ready()
+            agent.manual = True
+            agent.strategy.visit_observatory = True  # as after you opened the observatory
+            agent.control.run("1", "auto explore")
+            for _ in range(1500):
+                agent.tick()
+                if world.me in world.one_way_squares() | world.debrief_squares():
+                    crossed.append((seed, world.me))
+                    break
+            console = next((p for p, o in world.objs.items() if o.get("type") == "observe"), None)
+            if console is not None and agent.control.run("2", f"travel {console[0]} {console[1]}")["ok"]:
+                for _ in range(40):
+                    agent.tick()
+                self.assertEqual(world.me, console, "reading the observatory: only a command moves you")
+                stayed += 1
+        self.assertEqual(crossed, [])
+        self.assertGreater(stayed, 0, "no maze let the test reach the observatory")
+
+    def test_every_reply_says_the_time_left_and_how_long_you_took(self):
+        sim, world, agent = self.drive()
+        first = agent.control.run("1", "help")["clock"]
+        self.assertIsNone(first["since_your_last_reply_s"])
+        agent.conn.pump(30)
+        second = agent.control.run("2", "nonsense")["clock"]  # refused commands carry it too
+        self.assertEqual(second["since_your_last_reply_s"], 30)
+        self.assertLess(second["seconds_left"], first["seconds_left"])
+        self.assertEqual(second["marks"], sim.total)
+        for spot in agent.control.run("3", "spots")["spots"]:
+            if spot["steps"] is not None:
+                self.assertEqual(spot["walk_seconds"], round(spot["steps"] * world.step_ms / 1000))
+
     def test_a_cut_off_command_does_not_leave_the_agent_stuck(self):
         sim, world, agent = self.drive()
         self.assertFalse(agent.control.run("1", "travel 999 999")["ok"])

@@ -3,6 +3,7 @@
 `python <skill>/scripts/run.py ctl [--logs <path to runs>] [--timeout 150] <command ...>`
 
 Each call sends one command to the running game and prints a JSON reply (`"ok": true|false`). Exit code 0 means ok.
+A call waits up to 150 s for its reply, so let your shell run it for at least 180 s.
 
 ## Contents
 1. Commands  2. Reading replies  3. Answering  4. Labs  5. Scripts  6. Desk questions and the user's commands
@@ -23,10 +24,12 @@ Each call sends one command to the running game and prints a JSON reply (`"ok": 
 | `handin <spot> <lab>` | when a lab reply says `code_held`: hand that code in at the task |
 | `script run <file.py>`, `scripts`, `script stop <name>` | your code beside the walk |
 | `look`, `rooms`, `messages`, `goto <room>`, `travel <x> <y>` | observe and move |
-| `auto on`, `auto off` | autopilot |
+| `auto on`, `auto explore`, `auto off` | autopilot, explore while you think, stand still |
 
 ## 2. Reading replies
 
+- Every reply, refused ones too, has `clock`: `seconds_left`, `marks`, `since_your_last_reply_s`.
+- `spots` gives `steps` and `walk_seconds` (walking only, one way).
 - `spot.verbs` says what is possible now: `answer`, `roll`, `link`/`token` (website or lab), `group_join` (user's).
 - `wait_seconds`: the next level or try opens later. Do something else meanwhile.
 - `kind`: `server` (checked by the maze), `client`, `external`, `exam` (the user's, on the exam site).

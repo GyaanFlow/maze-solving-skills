@@ -39,7 +39,7 @@ look                           what "look around" shows in this room
 rooms                          every room entered, with signs, sensors and notes
 goto <room name>               walk to a room
 travel <x> <y>                 walk to a square
-auto on|off                    let the engine pick tasks itself, or wait for you
+auto on|off|explore            engine picks tasks itself | wait for you | wait, but explore while you think
 messages                       the maze's last messages
 help"""
 
@@ -58,10 +58,13 @@ class Control:
         self.scripts: dict = {}
         self._tickets: dict = {}
         self._codes: dict = {}  # lab -> code it returned
+        self._replied: float | None = None  # when the last reply left
 
     # ------------------------------------------------------------------ plumbing
     def run(self, request: str, line: str) -> dict:
         """One command. Never raises for a bad command: the reply says what went wrong."""
+        arrived = self.agent.clock.now_ms()
+        waited = None if self._replied is None else round((arrived - self._replied) / 1000)
         try:
             word, _, rest = line.strip().partition(" ")
             handler = getattr(self, f"c_{word.lower()}", None)
@@ -75,10 +78,18 @@ class Control:
         except Exception as e:
             self.agent.conn.journal.write("control_error", traceback.format_exc()[-1500:])
             result = {"ok": False, "error": f"{type(e).__name__}: {e}"}
+        result["clock"] = self._clock(waited)
         result = redact(result, emails=False)  # the player must see the task exactly
         if self.agent.desk is not None:
             self.agent.desk.write(f"reply-{request}.json", self._shorten(result, request))
+        self._replied = self.agent.clock.now_ms()
         return result
+
+    def _clock(self, waited) -> dict:
+        """On every reply, so the player never has to guess the time: what is left, and how long they took to ask."""
+        world = self.agent.world
+        left = world.remaining_seconds(self.agent.clock.now_ms())
+        return {"seconds_left": None if left is None else round(left), "marks": world.total, "since_your_last_reply_s": waited}
 
     def _shorten(self, value, request: str, path: str = ""):
         if isinstance(value, dict):
@@ -188,7 +199,8 @@ class Control:
                 continue
             found.append({"id": spot_id, "type": obj.get("type"), "title": view.get("title") or obj.get("title") or obj.get("label"),
                           "status": status, "marks": view.get("marks", obj.get("marks")), "read": bool(view), "lab": view.get("lab"),
-                          "at": list(point), "steps": table[point][0] if point in table else None})
+                          "at": list(point), "steps": table[point][0] if point in table else None,
+                          "walk_seconds": round(table[point][0] * agent.world.step_ms / 1000) if point in table else None})
         return sorted(found, key=lambda s: (s["steps"] is None, s["steps"] or 0))
 
     def c_spots(self, rest: str) -> dict:
@@ -216,12 +228,13 @@ class Control:
 
     # ------------------------------------------------------------------ moving
     def c_auto(self, rest: str) -> dict:
-        if rest not in ("on", "off"):
-            raise ControlError("use: auto on | auto off")
-        self.agent.manual = rest == "off"
+        if rest not in ("on", "off", "explore"):
+            raise ControlError("use: auto on | auto off | auto explore")
+        self.agent.manual = rest != "on"
+        self.agent.roam = rest == "explore"
         if self.agent.manual:  # nothing queued by the autopilot may move you afterwards
             self.agent._goto, self.agent._leaving = [], None
-        return {"autopilot": not self.agent.manual}
+        return {"autopilot": not self.agent.manual, "exploring_while_you_think": self.agent.roam}
 
     def c_explore(self, rest: str) -> dict:
         agent = self.agent

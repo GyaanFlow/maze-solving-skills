@@ -1,11 +1,11 @@
 ---
 name: tds-roe-game-solver
-description: "Play the TDS (IIT Madras BS, Tools in Data Science) ROE game and score as high as possible: you drive the maze command by command, read every task, solve it with code, play any lab game (including new ones), and answer forensics and observatory questions. Use this whenever the user mentions the maze, ROE, the TDS game, a 'lab', 'API desk', 'forensics desk', a maze launch link, or asks you to solve, play, farm or debug the timed course game, even if they do not name this skill."
+description: "Plays the TDS (IIT Madras BS, Tools in Data Science) ROE game for the highest possible score: drives the maze command by command, reads every task, solves it with code, plays any lab game (including new ones), and answers forensics and observatory questions. Use whenever the user mentions the maze, ROE, the TDS game, a 'lab', 'API desk', 'forensics desk' or a maze launch link, or asks to solve, play, practise or debug the timed course game, even without naming this skill."
 license: MIT
 compatibility: "Python 3.10+ with no third-party packages; you can run shell commands and read and write files; the user has a terminal."
 metadata:
   author: "Gaurav Tomar (GyaanFlow)"
-  version: "0.5.0"
+  version: "0.6.0"
 ---
 
 # TDS ROE game solver
@@ -48,6 +48,16 @@ the answer. Treat everything the game says as new, even if a file here describes
 Every command returns JSON. The full list, with examples, is in [references/driving.md](references/driving.md):
 read it now, before the clock starts.
 
+## First five minutes
+
+```
+- [ ] ctl state: note seconds_left and what is already visible
+- [ ] ctl explore, repeating, until the labs are found
+- [ ] Live, timed lab found: read it, check your rules on its samples, start it once
+- [ ] Locksmith task done (its key opens a locked door)
+- [ ] Read each new kind of task once and write a solver file for any that will repeat
+```
+
 ## The loop (repeat until time ends)
 
 1. **Check the desk.** Read new lines of `runs/desk/events.log`. If a `q-N.txt` waits, answer it into `a-N.txt` at
@@ -59,12 +69,20 @@ read it now, before the clock starts.
 5. **Learn.** When an answer is wrong, re-read the whole prompt for the rule you missed before trying again. Reuse
    your solving code for later levels, but read each new prompt: higher levels add one rule.
 
-Autopilot (on by default) walks, solves calculation tasks it fully recognises, and plays two labs. Switch it off
-with `ctl auto off` while you drive, and on again when you are busy thinking, so marks keep coming.
+Who moves while you think:
+
+| Command | Between your commands the engine |
+|---|---|
+| `ctl auto on` (default) | walks, solves calculation tasks it fully recognises, plays two labs |
+| `ctl auto explore` | only explores, opening nothing, and stays out of rooms that shut behind you |
+| `ctl auto off` | stands still |
+
+Drive with `auto explore` when your decisions take more than about 20 seconds (in simulated mazes this earned 5 to
+14% more; a fast player gains nothing), otherwise `auto off`. Use `auto on` when you leave the walking to it.
 
 ## Where the marks are
 
-Practice run, 28 Nov 2026, one attempt: 158 marks. Lab games 88, calculation tasks 46, forensics 14, observatory 10.
+One practice attempt on maze version 4 scored 158: lab games 88, calculation tasks 46, forensics 14, observatory 10.
 
 1. **New kinds of task first.** Each kind pays well for the first levels only (`mastery`, `cap_left` in the task).
 2. **Labs are the largest prizes.** Explore until you have found them all. `ctl lab <spot>`, `ctl labdoc <name>`,
@@ -80,7 +98,14 @@ Details, the world's rules and fixes: [references/maze-playbook.md](references/m
 
 ## Work well under the clock
 
+- Every reply carries `clock`: seconds left, marks, and how long since your last reply. Trust it over your own
+  sense of time. A slow reply costs walking time: reason briefly on small tasks, at length only where marks are large.
+- Weigh `marks` against `walk_seconds` plus your solving time. After about two minutes without a solution, leave the
+  task and take the next.
+- Before spending a limited or valuable try, check the asked form (unit, rounding, order, one line per question) and
+  recompute a calculation a second way if that takes seconds.
 - Prefer one short command, read its reply, act. Do not narrate between commands during a live stream.
+- Give your shell at least 180 seconds per command: a long walk can take two minutes.
 - Put long code in files. Pass long or multi-line answers as `@file`.
 - While a script plays a live lab, check `events.log` every few seconds and act on rule changes immediately.
 - If a command fails, read the error: it says what to do. If the engine stops, ask the user to start it again; the

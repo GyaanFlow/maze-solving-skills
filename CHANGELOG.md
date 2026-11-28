@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0 (2026-11-29)
+
+- `ctl auto explore`: the walk explores while the agent thinks, without opening anything.
+- Every control reply carries a clock (seconds left, marks, time since the last reply); `spots` shows walking time.
+- Skill guide: first-five-minutes checklist, time budgeting, answer checks, command timeouts; third-person description.
+
 ## 0.5.0 (2026-11-28)
 
 - Agent control: `ctl` commands that return JSON (state, explore, open, submit, web tasks, rooms, movement), so the

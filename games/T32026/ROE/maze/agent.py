@@ -16,7 +16,7 @@ from gameagent.core.protocol import CommandError, Connection, Unavailable
 from . import forensics
 from .control import SAFE_WHILE_BUSY, Control
 from .answers import about_the_observatory, client_ok, needs_your_own_words, questions_of, task_from_spot
-from .pathing import is_frontier, route
+from .pathing import distances, is_frontier, nearest_frontier, route
 from .strategy import Goal, Memory, Strategy
 from .world import DIRS, World, to_ms
 
@@ -78,6 +78,7 @@ class Agent:
         self.strategy = strategy or Strategy()
         self.options = options or Options()
         self.manual = self.options.manual  # True: an AI agent (or you) chooses; False: the engine does
+        self.roam = False  # manual mode: explore between your commands
         self.control = Control(self)
         self.clock = clock or conn.clock
         self.say, self.ask = say, ask
@@ -220,7 +221,10 @@ class Agent:
         self.look_around()
         self._report()
         if self.manual and not self._forced and not self._goto and self._leaving is None:
-            self.conn.pump(0.3)  # waiting for the next direct command
+            if self.roam:
+                self._roam()
+            else:
+                self.conn.pump(0.3)  # waiting for the next direct command
             return True
         if self.world.blocked_until > self.server_now():
             self.conn.pump(min(2.0, (self.world.blocked_until - self.server_now()) / 1000.0 + 0.1))
@@ -241,6 +245,20 @@ class Agent:
             return True
         self.walk(goal, table)
         return True
+
+    def _roam(self) -> None:
+        """One step into unknown ground while the player thinks, so new tasks keep appearing. Opens nothing, and never
+        crosses a door that shuts behind you: in or near such rooms only a command moves you."""
+        shut = self.world.one_way_squares() | self.world.debrief_squares()
+        if self.world.me not in shut and self.world.blocked_until <= self.server_now():
+            table = distances(self.world, self.world.me, self.strategy.avoid(self.world, self.memory) | shut)
+            frontier = nearest_frontier(self.world, table, self.memory.stale)
+            if frontier is not None:
+                if frontier[0] != self.world.me:
+                    self.walk(Goal("explore", frontier[0], 0.0), table)
+                    return
+                self.memory.stale.add(frontier[0])
+        self.conn.pump(0.3)
 
     def snapshot(self) -> dict:
         """Where the game stands, for whoever is watching the desk."""
