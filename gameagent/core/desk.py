@@ -39,9 +39,10 @@ class Desk:
                 pass  # logging must never stop a game
 
     def write(self, name: str, data) -> Path:
-        """Replace a file in one step, so a reader never sees half of it."""
+        """Replace a file in one step, so a reader never sees half of it. Sign-in secrets are removed from data;
+        task content (including any addresses in it) is kept, because the player has to read it."""
         path = self.folder / name
-        text = data if isinstance(data, str) else json.dumps(redact(data), indent=1, ensure_ascii=False, default=str)
+        text = data if isinstance(data, str) else json.dumps(redact(data, emails=False), indent=1, ensure_ascii=False, default=str)
         temporary = path.with_name(path.name + ".part")
         try:
             temporary.write_text(text, encoding="utf-8")

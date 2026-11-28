@@ -14,13 +14,19 @@ _JWT = re.compile(r"eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{6,}|(
 _EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 
 
-def redact(value: Any) -> Any:
+_PERSONAL_KEYS = {"email", "sub"}
+
+
+def redact(value: Any, emails: bool = True) -> Any:
+    """Remove sign-in secrets; with `emails`, also addresses (for logs). Pass False for task data a player must see."""
     if isinstance(value, dict):
-        return {k: ("<redacted>" if str(k).lower() in _SECRET_KEYS and value[k] else redact(v)) for k, v in value.items()}
+        hidden = _SECRET_KEYS if emails else _SECRET_KEYS - _PERSONAL_KEYS
+        return {k: ("<redacted>" if str(k).lower() in hidden and value[k] else redact(v, emails)) for k, v in value.items()}
     if isinstance(value, (list, tuple)):
-        return [redact(v) for v in value]
+        return [redact(v, emails) for v in value]
     if isinstance(value, str):
-        return _EMAIL.sub("<email>", _JWT.sub("<redacted>", value))
+        value = _JWT.sub("<redacted>", value)
+        return _EMAIL.sub("<email>", value) if emails else value
     return value
 
 

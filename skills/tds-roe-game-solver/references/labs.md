@@ -1,5 +1,9 @@
 # Lab games
 
+To play any lab by hand: `ctl lab <spot>`, `ctl labdoc <name>`, read the saved page for the actions and the body
+each one takes, `ctl labcall <name> task`, solve, use a free check if offered, then submit. The four below were seen
+in practice; their rules change between levels and versions, so read what you receive.
+
 Each lab page publishes its own API "for agents and scripts": `POST /maze/api/lab/<name>/<action>` with the ticket
 from the task link as a bearer token. The ticket lasts two hours. The engine handles tickets; you never need them.
 
@@ -61,6 +65,6 @@ profit-maximising quantile, and kitchen minutes are respected. Practice quality 
 
 ## 5. A new lab
 
-The engine says "no player for it yet". Read the page's "For agents and scripts" box, add
-`games/T32026/ROE/maze/labs/<name>.py` with `play_level(client)`, register it in `manager.py`, and test it with a
-fake client first.
+There is no built-in player and none is needed: play it with `labdoc` and `labcall`, or write a script
+([driving.md](driving.md)). Read the whole page first: what costs a try, what is free, what can only happen once,
+and when it ends. Do the free or repeatable actions first to learn the reply shapes.

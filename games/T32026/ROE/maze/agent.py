@@ -14,6 +14,7 @@ from gameagent.core.policy import PolicyError
 from gameagent.core.protocol import CommandError, Connection, Unavailable
 
 from . import forensics
+from .control import SAFE_WHILE_BUSY, Control
 from .answers import about_the_observatory, client_ok, needs_your_own_words, questions_of, task_from_spot
 from .pathing import is_frontier, route
 from .strategy import Goal, Memory, Strategy
@@ -35,6 +36,7 @@ class Options:
     console_headers: Optional[Callable[[], str]] = None  # reads the observatory's hidden network reading
     stay_open: bool = False  # keep waiting for your commands when the agent has nothing left to do
     record_rooms: bool = True  # look around each new room once: later questions ask about it
+    manual: bool = False  # start waiting for direct commands instead of choosing tasks
 
 
 @dataclass
@@ -75,6 +77,8 @@ class Agent:
         self._last_status = self._last_receipt = -1e18
         self.strategy = strategy or Strategy()
         self.options = options or Options()
+        self.manual = self.options.manual  # True: an AI agent (or you) chooses; False: the engine does
+        self.control = Control(self)
         self.clock = clock or conn.clock
         self.say, self.ask = say, ask
         self.memory = Memory()
@@ -187,6 +191,7 @@ class Agent:
                         raise
                     self.conn.pump(1.0)
         finally:
+            self.control.stop_scripts()
             if self.labs is not None:
                 self.labs.stop.set()
             self.save_receipt()
@@ -197,11 +202,7 @@ class Agent:
     def tick(self) -> bool:
         self.conn.pump(0.0)
         while not self.inbox.empty():
-            line = self.inbox.get()
-            self.conn.journal.write("your_command", line)
-            reply = self.handle_command(line)
-            self.conn.journal.write("agent_reply", reply)
-            self.say(reply)
+            self._take_command(self.inbox.get())
         if self.stopping:
             return False
         left = self.world.remaining_seconds(self.clock.now_ms())
@@ -218,6 +219,9 @@ class Agent:
         self.notice_things()
         self.look_around()
         self._report()
+        if self.manual and not self._forced and not self._goto and self._leaving is None:
+            self.conn.pump(0.3)  # waiting for the next direct command
+            return True
         if self.world.blocked_until > self.server_now():
             self.conn.pump(min(2.0, (self.world.blocked_until - self.server_now()) / 1000.0 + 0.1))
             return True
@@ -257,8 +261,32 @@ class Agent:
             self._last_status = now
             self.desk.write("status.json", self.snapshot())
 
+    def _take_command(self, line: str) -> None:
+        self.conn.journal.write("your_command", line)
+        parts = line.strip().split(" ", 2)
+        if parts[0] == "ctl" and len(parts) == 3 and re.fullmatch(r"[A-Za-z0-9-]{1,40}", parts[1]):
+            reply = self.control.run(parts[1], parts[2])
+            self.say(f"ctl {parts[1]}: {'ok' if reply.get('ok') else reply.get('error')}")
+        else:
+            reply = self.handle_command(line)
+            self.say(reply)
+        self.conn.journal.write("agent_reply", reply)
+
+    def _commands_while_busy(self) -> None:
+        """While waiting for an answer: commands that neither move nor touch the maze can still run."""
+        waiting = []
+        while not self.inbox.empty():
+            line = self.inbox.get()
+            parts = line.strip().split(" ", 3)
+            if parts[0] == "ctl" and len(parts) >= 3 and parts[2] in SAFE_WHILE_BUSY:
+                self._take_command(line)
+            else:
+                waiting.append(line)
+        for line in waiting:
+            self.inbox.put(line)
+
     def _idle(self) -> bool:
-        if self.labs and self.labs.busy():
+        if self.control.busy() or (self.labs and self.labs.busy()):
             self._idle_since = None
             self.conn.pump(1.0)
             return True
@@ -455,6 +483,7 @@ class Agent:
         thread.start()
         while thread.is_alive():
             self.conn.pump(0.25)
+            self._commands_while_busy()
             left = self.world.remaining_seconds(self.clock.now_ms())
             if self.stopping or (left is not None and left <= self.options.reserve_seconds):
                 raise TimeoutError("ran out of time while waiting")

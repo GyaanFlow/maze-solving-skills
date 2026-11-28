@@ -50,8 +50,8 @@ class LabManager:
         self.workers[name].start()
         return True
 
-    def attach(self, url: str, ticket: str = "") -> Optional[str]:
-        """Take a lab link from the maze. Returns what happens next, or None if it is not a lab link."""
+    def register(self, url: str, ticket: str = "") -> Optional[str]:
+        """Keep the ticket of a lab link. Returns the lab's name, or None if it is not a lab link. Plays nothing."""
         found = lab_from_link(self.origin, url, ticket)
         if found is None:
             return None
@@ -60,6 +60,13 @@ class LabManager:
             self.clients[name].ticket = ticket  # a newer ticket for the same game
         else:
             self.clients[name] = LabClient(self.origin, name, ticket, self.request, self.clock)
+        return name
+
+    def attach(self, url: str, ticket: str = "") -> Optional[str]:
+        """Take a lab link from the maze. Returns what happens next, or None if it is not a lab link."""
+        name = self.register(url, ticket)
+        if name is None:
+            return None
         if name in AUTOMATIC:
             if self.auto:
                 self._start(name, lambda: self.farm(name))
@@ -72,7 +79,7 @@ class LabManager:
         if name == "bugs":
             self._start("bugs-task", lambda: self.say(BugsDesk(self.clients["bugs"], self.desk).task()))
             return "bugs lab ready: the task is in the desk folder"
-        return f"{name} lab: no player for it yet. Its page lists its own API; play it in your browser."
+        return f"{name} lab: no built-in player. Your AI agent can play it: ctl labdoc {name}, then ctl labcall {name} task"
 
     def farm(self, name: str) -> None:
         """Play level after level while a level is still worth the requests."""

@@ -25,6 +25,13 @@ flowchart TB
   agent --> solver
 ```
 
+## Agent control
+
+`ctl` appends one line to `runs/inbox.txt` and waits for `runs/desk/reply-<id>.json`. `control.py` runs it on the
+game's own thread, so walking, answering and the allow list are the same code autopilot uses. Replies are redacted;
+lab tickets stay inside the engine. `script run` executes the agent's own Python on another thread with a paced
+`lab()` function.
+
 ## The loop
 
 1. Take in every message; update the world.

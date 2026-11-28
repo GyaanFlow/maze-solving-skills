@@ -102,14 +102,48 @@ class MockMaze:
                     result = model_answer(prompt)
                     text = f"```python\nprint({result!r})\n```" if "Write one Python program" in prompt else f"ANSWER: {result}"
                     return self.reply(200, {"choices": [{"message": {"content": text}}]})
+                if path.startswith("/maze/api/lab/mystery/"):
+                    return self.lab(path.rsplit("/", 1)[1], body)
                 if path == "/maze/api/ext/check":
                     return self.website(self.path, body)
                 self.reply(404, {"message": "No such address."})
 
+            def lab(self, action: str, body: dict):
+                """A lab nobody wrote a player for: add up the numbers the task gives."""
+                if self.headers.get("Authorization") != "Bearer LT-mystery":
+                    return self.reply(401, {"message": "This link is too old."})
+                numbers = [17, 25, 8]
+                if action == "task":
+                    return self.reply(200, {"level": 1, "task": {"rules": "Send {\"total\": the sum of the numbers} to submit.", "numbers": numbers}})
+                if action != "submit":
+                    return self.reply(404, {"message": "No such action."})
+                with mock.lock:
+                    spot = next(s for s in mock.sim.spots.values() if s["id"] == "mystery")
+                    right = body.get("total") == sum(numbers) and spot["status"] == "open"
+                    if right:
+                        spot["status"], spot["earned"] = "solved", spot["marks"]
+                        mock.sim.total += spot["marks"]
+                return self.reply(200, {"gained": spot["marks"] if right else 0, "correct": right})
+
+            def page(self, path: str):
+                text = ('<script type="module">import { api, agentDocs } from "/maze/lab/lab.js";\n'
+                        'api("mystery", "task"); api("mystery", "submit", {});\n'
+                        'agentDocs("mystery", ["task -> numbers", "submit {total}"])</script>') if path.endswith(".html") else "export const api = 1;"
+                data = text.encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/plain")
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Connection", "close")
+                self.end_headers()
+                self.wfile.write(data)
+                self.close_connection = True
+
             def do_GET(self):
                 parts = urlsplit(self.path)
                 mock.requests.append(f"GET {parts.path}")
-                if parts.path == "/maze/api/worlds":
+                if parts.path in ("/maze/lab/mystery.html", "/maze/lab/lab.js"):
+                    self.page(parts.path)
+                elif parts.path == "/maze/api/worlds":
                     if self.authorised():
                         self.reply(200, {"now": time.time() * 1000, "worlds": [mock._world()]})
                 elif parts.path == "/maze/api/ext/task":

@@ -6,8 +6,10 @@
 
 **By [Gaurav Tomar](https://github.com/GyaanFlow).** An agent and an **AI agent skill** for the game in the TDS (Tools in Data Science) ROE: the maze
 and its lab games.
-The Python engine walks, calculates and plays the mechanical games. Your AI agent (Claude Code, Codex, OpenCode,
-Antigravity or any other) answers the rest through plain files. **No API key needed, no third-party packages.**
+**Your AI agent is the player** (Claude Code, Codex, OpenCode, Antigravity or any other that runs shell commands).
+It drives the maze command by command, reads every task, solves it, and plays any lab, including ones nobody has seen.
+The Python engine keeps the connection, finds routes, guards your secrets and refuses people-only actions.
+**No API key needed, no third-party packages.**
 
 > Community project. Not affiliated with IIT Madras or the course. Read [Responsible use](docs/RESPONSIBLE-USE.md)
 > and your exam's rules before using it for anything graded.
@@ -59,7 +61,19 @@ powershell -ExecutionPolicy Bypass -File .\start.ps1
 
 Both ask for a model (optional), read its key without showing it, test it, then ask for your maze link.
 
-## What it can do
+## How your agent plays
+
+```bash
+python <skill folder>/scripts/run.py ctl state                      # everything seen, marks, time
+python <skill folder>/scripts/run.py ctl open <spot>                # the exact task text
+python <skill folder>/scripts/run.py ctl submit <spot> <answer>     # walk there and answer
+python <skill folder>/scripts/run.py ctl lab <spot>                 # open a lab, then labdoc and labcall
+```
+
+Each command returns JSON. Full list: [driving the game](skills/tds-roe-game-solver/references/driving.md). The score
+depends on the agent and model you use: nothing here guarantees marks.
+
+## What the engine does by itself
 
 | Maze task | How | Seen in practice |
 |---|---|---|
@@ -83,6 +97,7 @@ Both ask for a model (optional), read its key without showing it, test it, then 
 | A practice maze (v4, 28 Nov 2026) played by an AI agent with these methods | 158 marks in 45 minutes |
 | This engine, as published, playing a real signed-in maze from start to end | **not yet verified** |
 | Lab players ported from that session | tested with fakes; **not yet run on the real server** |
+| Agent control (`ctl`) driving a whole game, including an unknown lab | tested against the local rehearsal server only |
 
 Please report what happens on a real run ([open an issue](CONTRIBUTING.md#reporting-a-run)): remove links, tickets
 and email addresses first.
@@ -106,7 +121,8 @@ Type them, or append them to `runs/inbox.txt`.
 
 | Option | Meaning |
 |---|---|
-| `--desk` | an AI agent drives through files and answers questions |
+| `--desk` | an AI agent drives with `ctl` commands and answers questions through files |
+| `--manual` | like `--desk`, but the engine only acts on the agent's commands |
 | `--model openai:<name>` / `claude:<name>` / `command:<program>` / `human` | who answers other tasks ([setup](docs/CONFIGURATION.md)) |
 | `--world <id>`, `--list` | choose a maze; list mazes without starting a clock |
 | `--visit-observatory` | enter the one-way room (a lift leads back) |

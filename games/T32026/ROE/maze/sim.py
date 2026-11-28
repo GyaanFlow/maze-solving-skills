@@ -31,7 +31,8 @@ CELL_W, CELL_H = 8, 7
 class MazeSim:
     def __init__(self, seed: int = 1, clock: Optional[VirtualClock] = None, cols: int = 4, rows: int = 3, tasks: int = 10, minutes: float = 45,
                  drop_every: int = 0, surprises: bool = False, levels: bool = True, traps: int = 4,
-                 silent_steps: bool = False, iso_times: bool = False, hidden_cooldown: bool = False, level_wait_ms: float = 20_000) -> None:
+                 silent_steps: bool = False, iso_times: bool = False, hidden_cooldown: bool = False, level_wait_ms: float = 20_000,
+                 new_lab: bool = False) -> None:
         self.rng = random.Random(seed)
         self.clock = clock or VirtualClock()
         self.cols, self.rows = cols, rows
@@ -39,6 +40,7 @@ class MazeSim:
         self.w, self.h = (cols + 2) * CELL_W + 1, rows * CELL_H + 1
         self.hidden_cooldown = hidden_cooldown
         self.level_wait_ms = level_wait_ms
+        self.new_lab = new_lab  # also place a lab game the engine has no player for
         self.drop_every, self.surprises = drop_every, surprises
         self.silent_steps, self.iso_times = silent_steps, iso_times
         self.website = SimWebsite(self)
@@ -133,6 +135,9 @@ class MazeSim:
         place({"id": "router", "type": "challenge", "status": "open", "kind": "external", "marks": 3, "title": "Router terminal", "level": 1,
                "levels_max": 3, "tries": 99, "cooldown_until": 0, "earned": 0, "prompt": "Select Open the task. Answer the question there.", "answer": "",
                "site_prompt": self._route_question(1)})
+        if self.new_lab:
+            place({"id": "mystery", "type": "challenge", "status": "open", "kind": "external", "lab": "mystery", "marks": 7, "title": "Mystery lab",
+                   "level": 1, "levels_max": 1, "tries": 99, "cooldown_until": 0, "earned": 0, "prompt": "Open the task.", "answer": ""})
         place({"id": "gift", "type": "perk", "claimed": False, "label": "Gift", "text": "A wrapped box."})
         place({"id": "dice", "type": "dice", "label": "Dice table", "text": "Bet an item."})
         def put(point: tuple, spot: dict) -> None:
@@ -440,10 +445,13 @@ class MazeSim:
 
     def _cmd_link(self, cmd: dict) -> None:
         spot = self.spots.get(self.pos)
-        if not spot or spot.get("id") != cmd.get("spot"):
+        if not spot or spot.get("id") != cmd.get("spot") or "kind" not in spot:
             return self._err(cmd.get("id"), "not_here", "Walk to the task first.")
         if spot["kind"] != "external":
             return self._ok(cmd.get("id"), {"url": f"{self.website.exam}/tasks#ticket=E-{spot['id']}", "ticket": f"E-{spot['id']}", "kind": spot["kind"]})
+        if spot.get("lab"):
+            return self._ok(cmd.get("id"), {"url": f"{self.website.origin}/maze/lab/{spot['lab']}.html#ticket=LT-{spot['lab']}",
+                                            "ticket": f"LT-{spot['lab']}", "kind": "external"})
         ticket = f"T-{spot['id']}-{spot['level']}"
         self._ok(cmd.get("id"), {"url": f"{self.website.origin}/maze/ext/#ticket={ticket}&return=x", "ticket": ticket, "nonce": "n", "kind": "external"})
 

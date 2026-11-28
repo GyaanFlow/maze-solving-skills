@@ -19,8 +19,8 @@ you see differs, believe what you see.
 - A laptop that stays awake matters more than anything clever.
 
 ## 2. The first five minutes
-- Let the engine explore. Answer desk questions first.
-- As soon as the log shows the stream lab: `stream check`, then `stream start`.
+- Let autopilot explore while you read `driving.md` replies; answer desk questions first.
+- As soon as the log shows a live, timed lab: read it, check your rules on its samples (`stream check`), start it once.
 - Do the locksmith: it gives the key to the Archive door.
 
 ## 3. Task families

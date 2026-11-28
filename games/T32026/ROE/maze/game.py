@@ -115,6 +115,7 @@ def add_arguments(p: argparse.ArgumentParser) -> None:
     p.add_argument("--desk", action="store_true", help="let the AI agent you use drive through files in <logs>/desk, and answer what is left")
     p.add_argument("--no-labs", action="store_true", help="leave the lab games to you")
     p.add_argument("--auto-stream", action="store_true", help="start the one-attempt live stream as soon as it is found")
+    p.add_argument("--manual", action="store_true", help="with --desk: wait for the AI agent's commands instead of choosing tasks")
     p.add_argument("--world", default="", help="maze id, for example practice-open")
     p.add_argument("--list", action="store_true", help="only list the mazes your link can open (does not start the clock)")
     p.add_argument("--allow-items", action="store_true", help="allow spending hint and other items")
@@ -138,6 +139,7 @@ def _read_keyboard(agent: Agent) -> None:
 
 
 def run(args: argparse.Namespace) -> int:
+    args.desk = args.desk or args.manual
     desk = Desk(Path(args.logs) / "desk", fresh=True) if args.desk else None
     if args.desk:
         os.environ["GAME_DESK"] = str(desk.folder)
@@ -219,11 +221,12 @@ def run(args: argparse.Namespace) -> int:
 
     labs = None
     if not args.no_labs and args.sim is None:
-        labs = LabManager(origin, desk or Desk(logs / "desk"), say, auto_stream=args.auto_stream)
+        labs = LabManager(origin, desk or Desk(logs / "desk"), say, auto_stream=args.auto_stream, auto=not args.manual)
     website = None if args.no_website_tasks else (WebsiteTasks(origin) if args.sim is None else sim.website)
     agent = Agent(conn, world, solver, Strategy(visit_observatory=args.visit_observatory),
                   Options(confirm=args.confirm, max_tries=args.max_tries, receipt_path=logs / f"result-{stamp}.txt",
-                          background_solving=args.sim is None and not args.confirm, console_headers=console_headers), clock=clock,
+                          background_solving=args.sim is None and not args.confirm, console_headers=console_headers, manual=args.manual,
+                          reserve_seconds=10.0 if args.desk else 45.0), clock=clock,
                   ask=input if args.confirm else None, website=website, labs=labs, desk=desk, say=say)
     if desk is not None:
         say(f"Desk folder: {desk.folder.resolve()} (commands: {Path(args.inbox).resolve()})")

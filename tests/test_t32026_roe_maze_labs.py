@@ -330,7 +330,7 @@ class Manager(unittest.TestCase):
             self.assertIn("automatically", labs.attach("/maze/lab/incident.html#ticket=t"))
             self.assertAlmostEqual(labs.gained["incident"], 8.2)
             self.assertIn("incident", labs.summary())
-            self.assertIn("no player", labs.attach("/maze/lab/newgame.html#ticket=t"))
+            self.assertIn("no built-in player", labs.attach("/maze/lab/newgame.html#ticket=t"))
             self.assertIn("ONE attempt", labs.attach("/maze/lab/stream.html#ticket=t"))
             self.assertIsNone(labs.attach("https://elsewhere.example/maze/lab/stream.html#ticket=t"))
             self.assertIn("Walk to", labs.command("bugs", "check"))

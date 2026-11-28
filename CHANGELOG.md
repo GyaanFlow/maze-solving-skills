@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0 (2026-11-28)
+
+- Agent control: `ctl` commands that return JSON (state, explore, open, submit, web tasks, rooms, movement), so the
+  AI agent plays the game itself instead of relying on fixed solvers.
+- Any lab, including unknown ones: `lab`, `labdoc`, `labcall`, and `script run` for the agent's own live code.
+- `--manual` mode. The skill was rewritten around the agent as the player.
+
 ## 0.4.0 (2026-11-28)
 
 First community release, by Gaurav Tomar.
