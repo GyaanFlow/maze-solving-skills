@@ -1,0 +1,20 @@
+# your runs hold your journal and your result receipt: never commit them
+runs/
+*.log
+__pycache__/
+*.pyc
+dist/
+build/
+*.egg-info/
+.venv/
+venv/
+# secrets
+.env
+.env.*
+*.key
+# editors and agents
+.idea/
+.vscode/
+.claude/
+.DS_Store
+Thumbs.db
