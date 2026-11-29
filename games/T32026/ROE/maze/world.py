@@ -64,6 +64,7 @@ class World:
         self.notebook: list[str] = getattr(self, "notebook", [])  # observations survive reconnects
         self.visits: list[dict] = getattr(self, "visits", [])  # every room entered, in order
         self.messages: list[str] = getattr(self, "messages", [])
+        self.announcements: list = getattr(self, "announcements", [])  # (server time, text): forensics asks by time
 
     # ------------------------------------------------------------------ helpers
     def inside(self, x: int, y: int) -> bool:
@@ -123,9 +124,9 @@ class World:
             handler(m, now_ms)
 
     def _on_init(self, m: dict, now_ms: float) -> None:
-        notebook, messages, visits = self.notebook, self.messages, self.visits
+        notebook, messages, visits, announcements = self.notebook, self.messages, self.visits, self.announcements
         self.reset()
-        self.notebook, self.messages, self.visits = notebook, messages, visits
+        self.notebook, self.messages, self.visits, self.announcements = notebook, messages, visits, announcements
         world = m.get("world") or {}
         self.w, self.h = int(world.get("w", 0)), int(world.get("h", 0))
         self.sight = int(world.get("sight", 5))
@@ -147,6 +148,10 @@ class World:
         self.ledger = list(m.get("ledger") or [])
         self.total = float(m.get("total") or 0)
         self._set_region(m.get("region"))
+        start = self.region or {}
+        if start.get("name") and start["name"] != "corridor" and not self.visits:  # the room you start in counts too
+            self.visits.append({"at": now_ms + self.offset_ms, "room": str(start["name"]), "type": start.get("type"), "sign": None,
+                                "sensor": None, "look": None})
         self.ready = True
 
     def _add_things(self, m: dict) -> None:
@@ -224,6 +229,9 @@ class World:
         if text:
             self.messages.append(text)
             del self.messages[:-100]
+            if "announcement" in text.lower():
+                self.announcements.append((now_ms + self.offset_ms, text))
+                del self.announcements[:-500]
         self._set_clock(m.get("clock"))
         if to_ms(m.get("until")):
             self.blocked_until = to_ms(m["until"])

@@ -26,6 +26,7 @@ spots [open|new|all]           tasks only
 explore [seconds]              walk into unknown ground; returns what appeared
 open <spot>                    walk there and read the whole task
 roll <spot>                    roll a kiosk die, then read the task
+begin <spot>                   'Start questions': they are set from what you have seen, so do it late
 submit <spot> <answer...>      walk there and answer (\\n between lines, or @file). Add --last to spend a last try
 web <spot>                     question of an "on another website" task
 webanswer <spot> <answer...>   have that page check the answer and hand in the code
@@ -44,7 +45,7 @@ messages                       the maze's last messages
 help"""
 
 SAFE_WHILE_BUSY = {"state", "spots", "labs", "labdoc", "labcall", "scripts", "script", "rooms", "messages", "auto", "help"}
-MOVES = {"explore", "goto", "travel", "open", "roll", "submit", "web", "webanswer", "handin", "lab"}
+MOVES = {"explore", "goto", "travel", "open", "roll", "begin", "submit", "web", "webanswer", "handin", "lab"}
 LIMIT = 12_000  # longer strings are saved to a file and shortened in the reply
 
 
@@ -330,6 +331,16 @@ class Control:
         view = rolled.get("spot") or {}
         self.agent.memory.info[rest] = view
         return {"die": rolled.get("die"), "spot": self._view(rest, view)}
+
+    def c_begin(self, rest: str) -> dict:
+        self._task(rest)
+        view = self._examine(rest)
+        if "begin" not in (view.get("verbs") or []):
+            return {"ok": False, "error": "there are no questions to start here", "spot": self._view(rest, view)}
+        view = self.agent.conn.command({"t": "begin", "spot": rest}).get("spot") or {}
+        self.agent.memory.info[rest] = view
+        self.agent.memory.learn(view)
+        return {"spot": self._view(rest, view)}
 
     @staticmethod
     def _answer_text(rest: str, folder) -> tuple:

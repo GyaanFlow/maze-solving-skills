@@ -15,7 +15,7 @@ from gameagent.cli import main
 from gameagent.core.clock import VirtualClock
 from gameagent.core.protocol import Connection, Unavailable
 from games.T32026.ROE.maze import sim as sim_module
-from games.T32026.ROE.maze.game import maze_origin, wait_until_open
+from games.T32026.ROE.maze.game import choose_world, maze_origin, wait_until_open
 from games.T32026.ROE.maze.rules import ALLOWED, maze_policy
 from tests.mock_maze_server import MODEL_TEST_KEY, MockMaze, iso
 
@@ -130,6 +130,20 @@ class Opening(unittest.TestCase):
                 wait_until_open(world, lambda: ([world], now), now, clock, lambda text: None)
             self.assertIn(word, str(caught.exception))
         self.assertEqual(wait_until_open({"id": "b", "state": "open"}, None, now, clock)["id"], "b")
+
+    def test_you_can_go_back_in_after_entry_has_closed(self):
+        clock = VirtualClock()
+        now = clock.now_ms()
+        late = {"id": "roe", "state": "closed", "join_until": iso(now - 60_000), "closes": iso(now + 3600_000)}
+        over = {"id": "old", "state": "closed", "closes": iso(now - 60_000)}
+        self.assertEqual(choose_world([over, late], "", now)["id"], "roe")
+        said = []
+        for wanted in ("", "roe"):
+            entered = wait_until_open(choose_world([over, late], wanted, now), None, now, clock, said.append)
+            self.assertEqual(entered["id"], "roe")
+        self.assertIn("go back in", said[0])
+        with self.assertRaises(Unavailable):
+            choose_world([over], "", now)
 
     def test_rehearsal_address_must_be_this_computer(self):
         for bad in ("https://evil.example", "http://127.0.0.1.evil.example", "http://localhost@evil.example", "http://192.168.1.5:80"):

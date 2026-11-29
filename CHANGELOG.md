@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.0 (2026-11-29)
+
+From a live run of the real exam, played in a browser with the same methods.
+
+- API desk: "every Nth unit free", late orders, corrections and reconciliation; a rule edit now reprices every earlier
+  message; waiting replies are sent without a pause.
+- API service desk: a reference service for all six levels, and how to publish it only with the user's consent.
+- Food stall: rescales history after a stated change in demand, uses the free check, skips a failed level.
+- Forensics: announcements by time, rack temperatures, rooms counted at "Start questions", the starting room.
+- "Start questions" (`ctl begin`), walking over dormant spots, and going back in after entry closes.
+
 ## 0.6.0 (2026-11-29)
 
 - `ctl auto explore`: the walk explores while the agent thinks, without opening anything.

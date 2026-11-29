@@ -18,7 +18,7 @@ RULES_FILE = "stream_rules.py"
 
 
 class StreamRun:
-    def __init__(self, client, desk, say, interval: float = 0.7) -> None:
+    def __init__(self, client, desk, say, interval: float = 0.4) -> None:
         self.client, self.desk, self.say, self.interval = client, desk, say, interval
         self.client.min_interval = min(self.client.min_interval, interval * 0.8)
         self.path = Path(desk.folder) / RULES_FILE
@@ -29,6 +29,8 @@ class StreamRun:
         self.state: dict = {}
         self.notices: list = []
         self.waiting: dict = {}  # seq -> body the rules could not answer yet
+        self.history: list = []  # every (seq, body) so far: a changed rule is applied to all of them again
+        self._reported: set = set()
         self.score: dict = {}
         self.finished = False
         self.reload()
@@ -55,10 +57,21 @@ class StreamRun:
         try:
             return self.module.handle(seq, body, self.notices, self.state)
         except Exception as e:  # unknown rule or a bug in the edit: keep the message and say so
-            if seq not in self.waiting:
+            if seq not in self._reported:
+                self._reported.add(seq)
                 self.say(f"STREAM NEEDS A RULE at message {seq}: {e}. Edit {self.path}")
             self.waiting[seq] = body
             return None
+
+    def replay(self, replies: dict) -> None:
+        """Rebuild the order book with the current rules. A message first priced by a wrong rule would otherwise
+        keep spoiling every later refund, correction and reconciliation."""
+        owed = set(self.waiting) | set(replies)
+        self.state, self.waiting = {}, {}
+        for seq, body in self.history:
+            reply = self.answer(seq, body)
+            if reply is not None and seq in owed:
+                replies[seq] = reply
 
     # ------------------------------------------------------------------ before the one attempt
     def check_sandbox(self) -> tuple:
@@ -87,11 +100,7 @@ class StreamRun:
         while not stop.is_set() and not self.finished:
             if self.reload():
                 self.say("stream: rules reloaded")
-                for seq in sorted(self.waiting):
-                    body = self.waiting.pop(seq)
-                    reply = self.answer(seq, body)
-                    if reply is not None:
-                        replies[seq] = reply
+                self.replay(replies)
             try:
                 data = self.client.call("sync", {"after": after, "responses": [{"seq": s, "reply": r} for s, r in sorted(replies.items())],
                                                  "deploy": {"version": 1}}, timeout=12)
@@ -117,6 +126,7 @@ class StreamRun:
                     self.desk.write("stream-notices.txt", "\n\n".join(f"message {n['seq']}, applies from {n.get('effective_from')}: {n['notice']}"
                                                                      for n in self.notices))
                     self.say(f"STREAM NOTICE (applies from message {body.get('effective_from')}): {body['notice']}")
+                self.history.append((seq, body))
                 reply = self.answer(seq, body)
                 if reply is not None:
                     replies[seq] = reply
@@ -124,6 +134,7 @@ class StreamRun:
             self.finished = bool(data.get("finished"))
             self.desk.write("stream-status.json", {"message": after, "score": self.score, "finished": self.finished,
                                                    "unanswered": [{"message": s, "body": b} for s, b in sorted(self.waiting.items())[-5:]]})
-            self.client.clock.sleep(self.interval)
+            if not replies:  # with a reply waiting, send it at once: late replies earn nothing
+                self.client.clock.sleep(self.interval)
         self.say(f"stream: over. earned {self.score.get('earned')} ({self.score.get('correct')} correct)")
         return self.score

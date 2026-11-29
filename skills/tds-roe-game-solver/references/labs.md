@@ -11,7 +11,8 @@ Before playing a lab by hand, read `ctl labs`: if it is listed as `running`, the
 leave it. With `auto off` or `auto explore` the engine starts no new lab by itself.
 
 ## Contents
-1. API desk (live stream)  2. Bug bounty  3. Incident desk  4. Food stall  5. A new lab
+1. API desk (live stream)  2. Bug bounty  3. Incident desk  4. Food stall  5. API service desk  6. Deployment desk
+7. A new lab
 
 ## 1. API desk: live stream
 
@@ -24,9 +25,18 @@ Files in `runs/desk/`:
 - `stream-notices.txt`: every rule change and the message number it applies from.
 - `stream-status.json`: score and the unanswered messages.
 
-Changes seen in practice, already covered: item lists, currencies with rates, coupons, refunds (and their errors),
-a second order format, repeated messages, merchandise tax, cancellations, loyalty points. Rates and percentages are
-read from the notice text, so a new number needs no edit; a new field or message type does.
+Changes seen so far, already covered: item lists, currencies with rates, coupons, refunds (and their errors), a
+second order format, repeated messages, merchandise tax, cancellations, loyalty points, "every Nth unit free" for one
+sku, late orders (`placed_seq`: price with the rules of that moment), corrections (replace an order's lines, original
+coupon and currency) and reconciliation (count of orders, money still open). Rates and percentages are read from the
+notice text, so a new number needs no edit; a new field or message type does.
+
+Saving the rules file reprices **every earlier message** with the new rules and sends only the replies still owed: a
+wrong rule would otherwise spoil each later refund, correction and reconciliation. If replies turn wrong, look at the
+snapshot messages in the stream: they show the desk's own view of recent orders.
+
+If you drive the stream from a browser page instead of the engine: a hidden tab slows timers to about once a
+second, so send the next sync as soon as the last returns whenever a reply is waiting.
 
 How to edit well, under time pressure:
 1. Read the whole notice. Order of operations matters ("convert after the coupon, then round").
@@ -66,9 +76,38 @@ page, or leave it.
 ## 4. Food stall
 
 Automatic. Demand is fitted from the history (sold-out rows count as "at least this much"), quantities follow the
-profit-maximising quantile, and kitchen minutes are respected. Practice quality was 0.82 to 0.93.
+profit-maximising quantile, and kitchen minutes are respected. Quality was 0.82 to 0.93 in practice.
 
-## 5. A new lab
+Levels add a twist in their notes. Read them:
+- "On <date>, a second food court opened": older rows are rescaled per item to sales per visitor since then
+  (done automatically; it raised one level from 72% to 90%).
+- Each level has one free check with waste and lost sales per item: the player nudges quantities by it, then submits.
+- Below the pass mark the level repeats. The player skips it, because the next level pays far more than a retry.
+- Kitchen limits combined with changed demand were the weakest case (31%): adjust by hand if the marks justify it.
+
+## 5. API service desk
+
+You publish one web service and the desk tests it, level by level: a code at `/verify`, order totals, input
+checks, an API key, stored orders with safe retries, then a changed price rule. Marks 4+5+6+7+4+1.
+
+1. `ctl lab <spot>`, `ctl labcall service task` (gives your `code`, the `key`, and what this level asks).
+2. **Ask the user** before exposing anything: "a small server on your computer, reachable through a temporary
+   tunnel until the game ends". Accepted hosts on 29 Nov: vercel.app, onrender.com, fly.dev, railway.app,
+   herokuapp.com, netlify.app, workers.dev, pages.dev, run.app, hf.space, ngrok-free.app, trycloudflare.com.
+   Other tunnel domains were rejected.
+3. `python <skill>/scripts/service_desk.py --code <code> --key <key>` (listens on this computer only). It implements
+   all six levels seen; compare with the `asks` of your level and edit it if they differ.
+4. Open the tunnel, for example `cloudflared tunnel --url http://127.0.0.1:8765` (downloading the program needs the
+   user's yes too).
+5. `ctl labcall service verify {"url": "https://...trycloudflare.com"}` once per level (use `@body.json`).
+6. **Stop the tunnel and the server** as soon as the last level passes, and check no process is left.
+
+## 6. Deployment desk
+
+Asks for a GitHub Pages site with a given tag in it, then more per level. It publishes under the user's account:
+their decision, their repository. Do not pass another host off as GitHub Pages.
+
+## 7. A new lab
 
 There is no built-in player and none is needed: play it with `labdoc` and `labcall`, or write a script
 ([driving.md](driving.md)). Read the whole page first: what costs a try, what is free, what can only happen once,

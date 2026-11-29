@@ -49,6 +49,13 @@ you see differs, believe what you see.
 - Marks per family are limited or slow down after "mastery". Breadth first, then depth.
 - Hints about the next exam appear in the bag as items named `secret:N`.
 
+### Forensics questions seen in the real exam
+Room entered before another; distinct rooms up to "Start questions"; minutes between two signs' times; seconds
+between two first entries; who moved; Wi-Fi code, asset tag, extinguisher date; chai price at a visit; the password
+or lift code announced at a given time; a server rack's temperature; hidden CO2 readings. The engine records all of
+these from the moment it connects, so **connect at entry** and look around in new rooms. "Start questions" fixes the
+questions to what you have seen so far: the more you have walked, the more there is to ask about.
+
 ## 5. The last five minutes
 - Do not start anything long. Collect cheap unvisited tasks.
 - `receipt` saves the result file. The user then does **Get my result from the maze**, **Check**, **Save**.

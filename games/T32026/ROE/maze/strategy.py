@@ -9,7 +9,7 @@ from .world import UNKNOWN, World
 
 Point = tuple[int, int]
 # squares the agent may walk over; anything else (traps, the one-way observatory, exits, new kinds) is avoided
-SAFE_TO_ENTER = {"challenge", "perk", "dice", "donation", "jukebox"}
+SAFE_TO_ENTER = {"challenge", "perk", "dice", "donation", "jukebox", "dormant"}
 
 
 @dataclass

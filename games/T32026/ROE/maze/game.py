@@ -62,7 +62,7 @@ def launch_token(link: str) -> str:
     return link
 
 
-def choose_world(worlds: list, wanted: str) -> dict:
+def choose_world(worlds: list, wanted: str, now_ms: float = 0) -> dict:
     if wanted:
         for world in worlds:
             if world.get("id") == wanted:
@@ -75,6 +75,9 @@ def choose_world(worlds: list, wanted: str) -> dict:
         upcoming = sorted((w for w in worlds if w.get("state") == "upcoming"), key=lambda w: to_ms(w.get("opens")) or float("inf"))
         if upcoming:
             return upcoming[0]
+        running = [w for w in worlds if now_ms and to_ms(w.get("closes")) > now_ms]
+        if len(running) == 1:
+            return running[0]  # entry has closed, but whoever entered may go back in: the maze decides
         raise Unavailable("no maze is open for you right now")
     names = ", ".join(w["id"] for w in open_worlds)
     raise Unavailable(f"several mazes are open; pick one with --world ({names}), or -World with start.ps1")
@@ -103,7 +106,9 @@ def wait_until_open(world: dict, refresh, now_ms: float, clock: Clock, say=print
         worlds, now_ms = refresh()
         world = choose_world(worlds, str(name))
     if world.get("state") == "closed":
-        raise Unavailable(f"'{name}' has closed (it closed {local_time(world.get('closes'))})")
+        if to_ms(world.get("closes")) <= now_ms:
+            raise Unavailable(f"'{name}' has closed (it closed {local_time(world.get('closes'))})")
+        say(f"Entry to '{name}' is closed. If you already entered, you can go back in until your time is up.")
     return world
 
 
@@ -190,7 +195,7 @@ def run(args: argparse.Namespace) -> int:
             for w in worlds:
                 print(f"{str(w.get('id')):22s} {str(w.get('state')):9s} {local_time(w.get('opens'))} to {local_time(w.get('closes'))}  {w.get('title')}")
             return 0
-        chosen = wait_until_open(choose_world(worlds, args.world), refresh, server_now, clock)
+        chosen = wait_until_open(choose_world(worlds, args.world, server_now), refresh, server_now, clock)
         print(f"Maze: {chosen.get('title')}. Your time starts when you first enter it.")
         if not args.yes and sys.stdin.isatty() and not _confirmed("Enter now? [y/N] "):
             print("Not entered. Run it again when you are ready.")

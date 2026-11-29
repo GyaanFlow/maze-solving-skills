@@ -6,7 +6,8 @@ never sends the sign-in confirmation.
 """
 from gameagent.core.policy import Policy
 
-ALLOWED = frozenset({"time", "step", "travel", "stop", "examine", "inspect", "answer", "link", "token", "roll", "receipt", "task", "radio"})
+# "begin" is a task's own "Start questions" button
+ALLOWED = frozenset({"time", "step", "travel", "stop", "examine", "inspect", "answer", "link", "token", "roll", "receipt", "task", "radio", "begin"})
 # spend items from your bag: off unless you pass --allow-items
 OPTIONAL_ITEM_COMMANDS = frozenset({"hint", "use"})
 PERSON_ONLY = {

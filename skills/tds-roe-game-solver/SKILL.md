@@ -5,7 +5,7 @@ license: MIT
 compatibility: "Python 3.10+ with no third-party packages; you can run shell commands and read and write files; the user has a terminal."
 metadata:
   author: "Gaurav Tomar (GyaanFlow)"
-  version: "0.6.0"
+  version: "0.7.0"
 ---
 
 # TDS ROE game solver
@@ -22,6 +22,8 @@ the answer. Treat everything the game says as new, even if a file here describes
   read it, store it or pass it on. You never need a ticket or token: the engine holds them.
 - People-only actions are theirs: gifts, trades, bets, donation boxes, team doors, group games, chat, notes, any
   "sign in again", and anything that needs the person (video, voice, singing, playing live). Tell them; never fake.
+- Publishing anything (a web service, a tunnel, a website) is outward-facing: say exactly what will be reachable,
+  wait for a clear yes, and shut it down afterwards.
 - Answer from what the task asks and what you observed. No brute forcing, no guessing through the browser check,
   no using someone else's account or answers.
 - The servers are shared: one game, paced requests, stop repeating a level that earns almost nothing.
@@ -79,6 +81,31 @@ Who moves while you think:
 
 Drive with `auto explore` when your decisions take more than about 20 seconds (in simulated mazes this earned 5 to
 14% more; a fast player gains nothing), otherwise `auto off`. Use `auto on` when you leave the walking to it.
+
+## The real ROE (29 November 2026)
+
+The exam page said: **AI agents, code and automation are allowed; sharing solvers is encouraged.** Group games and
+"confirm it is you" need a person. Check the page of your own exam: rules change.
+
+- Entry was open for 15 minutes only; each player had 45 minutes from entry. You can reconnect after entry closes.
+- Separate webcam and microphone games had their own fixed end time. Remind the user at the start: they are theirs.
+- What the real maze offered. A kind pays full marks up to its mastery, then about half as fast:
+
+| Lab or task | Full-rate marks | What mattered |
+|---|---|---|
+| API service desk | 24 (about 27 for all six levels) | minutes of work; needs a public address, so ask the user early |
+| API desk (live stream) | 24, one 15-minute attempt | start early; add each announced rule before its first message |
+| Deployment desk | 20 | needs a GitHub Pages site from the user's account; not tried yet |
+| Bug bounty | 18 | a reference and boundary tests per level |
+| Food stall | 16 | free check, changed demand, skip a level below the pass mark |
+| Group jigsaw | 15 | needs three people: the user's |
+| Forensics | 12 | answered from the record of every room entered |
+
+It had **no calculation tasks** in the area explored (about three quarters of the map): if you find only labs, stop
+exploring once you have them and spend the time inside them.
+
+Order that follows from this: stream first (live clock), then ask for permission to publish and do the service
+desk, then bug bounty and food stall levels while they still pay, forensics when many rooms are recorded.
 
 ## Where the marks are
 

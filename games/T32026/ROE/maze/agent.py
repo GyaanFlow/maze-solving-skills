@@ -63,6 +63,9 @@ class Stats:
     errors: int = 0
 
 
+BEGIN_WITH_SECONDS = 600  # time kept for the questions that are set from what you have seen
+
+
 class Agent:
     def __init__(self, conn: Connection, world: World, solver: Solver, strategy: Optional[Strategy] = None, options: Optional[Options] = None,
                  clock: Optional[Clock] = None, say: Callable[[str], None] = print, ask: Optional[Callable[[str], str]] = None,
@@ -444,6 +447,11 @@ class Agent:
                 spot = rolled
                 self.memory.info[spot_id] = spot
                 verbs = spot.get("verbs") or []
+        if "begin" in verbs and "answer" not in verbs:
+            spot = self._begin(spot, spot_id)
+            if spot is None:
+                return
+            verbs = spot.get("verbs") or []
         if "answer" in verbs:
             self._try_answer(spot, spot_id)
         elif "link" in verbs:
@@ -459,6 +467,22 @@ class Agent:
             if spot.get("status") not in ("solved",):
                 self.todo("task", spot, str(spot.get("prompt") or spot.get("text") or ""))
             self.memory.done.add(spot_id)
+
+    def _begin(self, spot: dict, spot_id: str) -> Optional[dict]:
+        """Autopilot starts "Start questions" tasks late: their questions cover everything seen until then."""
+        left = self.world.remaining_seconds(self.clock.now_ms())
+        if left is not None and left > BEGIN_WITH_SECONDS:
+            self.memory.revisit[spot_id] = self.server_now() + (left - BEGIN_WITH_SECONDS) * 1000
+            self.say(f"{spot.get('title')}: its questions cover what has been seen, so I start them with "
+                     f"{BEGIN_WITH_SECONDS // 60} minutes left (now: ctl begin {spot_id})")
+            return None
+        view = self.conn.command({"t": "begin", "spot": spot_id}).get("spot")
+        if not isinstance(view, dict):
+            self._give_up(spot, spot_id, "Select 'Start questions' on this task.")
+            return None
+        self.memory.info[spot_id] = view
+        self.memory.learn(view)
+        return view
 
     def _try_lab(self, spot: dict, spot_id: str) -> None:
         try:
@@ -738,7 +762,7 @@ class Agent:
     def _from_memory(self, spot: dict, spot_id: str):
         """A Proposal from the room record, "later" while walking to a room it still needs, or None."""
         questions = questions_of(spot)
-        answers = forensics.answer(questions, self.world.visits, str(spot.get("prompt") or ""))
+        answers = forensics.answer(questions, self.world.visits, str(spot.get("prompt") or ""), tuple(self.world.announcements))
         known = sum(a is not None for a in answers)
         if known < len(questions):
             missing = forensics.rooms_named([q for q, a in zip(questions, answers) if a is None], self.world.visits)

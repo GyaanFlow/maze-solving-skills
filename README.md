@@ -82,7 +82,8 @@ depends on the agent and model you use: nothing here guarantees marks.
 | "On another website" task page | engine: question, answer, code | yes |
 | Incident desk lab | engine | 100% quality on the incidents seen |
 | Food stall lab | engine: demand model and quantities | 82 to 93% quality |
-| API desk lab (live stream) | engine + rules your agent can edit while it runs | 23.6 of 24 marks by hand-run rules |
+| API desk lab (live stream) | engine + rules your agent can edit while it runs | 23.6 of 24 in practice; held up in the real exam |
+| API service desk lab | your agent runs the reference service and publishes it **with your consent** | all six levels in the real exam |
 | Bug bounty lab | your agent writes a reference and tests; engine checks and submits | levels up to 100% |
 | Forensics desk | answered from the record of every room entered | question types seen |
 | Observatory questions | a model or you, from recorded readings | all five |
@@ -95,8 +96,9 @@ depends on the agent and model you use: nothing here guarantees marks.
 | Automated tests (simulator, local HTTP/WebSocket server, fake labs, installer) | see the badge or run them yourself |
 | Random simulator games with drops, traps and delays | no wrong or forbidden command |
 | A practice maze (v4, 28 Nov 2026) played by an AI agent with these methods | 158 marks in 45 minutes |
+| The real exam (29 Nov 2026) played by an AI agent in the browser with these methods | stream, service desk, bug bounty, food stall and forensics all earned marks |
 | This engine, as published, playing a real signed-in maze from start to end | **not yet verified** |
-| Lab players ported from that session | tested with fakes; **not yet run on the real server** |
+| Lab players and rules ported from those sessions | tested with fakes; **the Python versions have not run on the real server** |
 | Agent control (`ctl`) driving a whole game, including an unknown lab | tested against the local rehearsal server only |
 
 Please report what happens on a real run ([open an issue](CONTRIBUTING.md#reporting-a-run)): remove links, tickets

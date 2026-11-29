@@ -1,8 +1,9 @@
 """Forensics desk: "what did you see?" answered from the agent's own record of every room it entered.
 
-Each visit holds the server time, the room, its sign, its hidden sensor readings and what "look around" showed.
-An answer is given only when the record settles it; anything else is None and goes to the model or to you.
-Counting distinct rooms is left alone on purpose: the practice maze disagreed with a straightforward count.
+Each visit holds the server time, the room, its sign, its hidden sensor readings and what "look around" showed;
+announcements are kept with their time. An answer is given only when the record settles it; anything else is None and
+goes to the model or to you. Rooms are counted only for "when you selected Start questions", where the real maze
+agreed with the record.
 """
 from __future__ import annotations
 
@@ -30,8 +31,25 @@ def _seen(visits: list, room: str) -> str:
     return " ".join(str(v.get("look") or "") + " " + str(v.get("sign") or "") for v in visits if v["room"].lower() == room.strip().lower())
 
 
-def answer_one(question: str, visits: list) -> Optional[str]:
+def answer_one(question: str, visits: list, announcements: tuple = ()) -> Optional[str]:
     q = " ".join(str(question).split())
+
+    if re.search(r"How many different rooms had you entered when you selected Start questions", q):
+        return str(len({v["room"] for v in visits})) if visits else None
+    m = re.search(r"At (\d\d):(\d\d):(\d\d) there was an announcement\. What was", q)
+    if m:
+        asked = int(m[1]) * 3600 + int(m[2]) * 60 + int(m[3])
+        near = []
+        for at, text in announcements:
+            h, minute, second = (int(v) for v in clock_of(at).split(":"))
+            near.append((abs(h * 3600 + minute * 60 + second - asked), text))
+        gap, text = min(near, default=(99, ""))
+        found = re.search(r"(?:password|code(?: today)?) is ([\w-]+)", text)
+        return found[1] if found and gap <= 4 else None
+    m = re.search(r"inlet temperature did the rack display in (.+?) show", q)
+    if m:
+        found = re.search(r"inlet temperature ([\d.]+)", _seen(visits, m[1]))
+        return found[1] if found else None
 
     m = re.search(r"just before you first entered (.+?)\?", q)
     if m:
@@ -91,11 +109,11 @@ def answer_one(question: str, visits: list) -> Optional[str]:
     return None
 
 
-def answer(questions: list, visits: list, prompt: str = "") -> list:
+def answer(questions: list, visits: list, prompt: str = "", announcements: tuple = ()) -> list:
     """One entry per question (None where the record cannot say), using only what was seen before the cut-off."""
     cut = re.search(r"up to (\d\d:\d\d:\d\d) \(India time\)", prompt)
     known = [v for v in visits if not cut or clock_of(v["at"]) <= cut[1]]
-    return [answer_one(q, known) for q in questions]
+    return [answer_one(q, known, announcements) for q in questions]
 
 
 def rooms_named(questions: list, visits: list) -> list:

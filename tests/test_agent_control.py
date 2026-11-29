@@ -347,6 +347,25 @@ class ControlRules(unittest.TestCase):
             if spot["steps"] is not None:
                 self.assertEqual(spot["walk_seconds"], round(spot["steps"] * world.step_ms / 1000))
 
+    def test_a_task_with_start_questions_can_be_begun_and_answered(self):
+        sim, world, agent = self.explored()
+        spot = next(s for s in sim.spots.values() if s["id"] == "q0")
+        spot["begin"] = True
+        self.assertEqual(agent.control.run("2", "open q0")["spot"]["verbs"], ["begin"])
+        self.assertEqual(agent.control.run("3", "begin q0")["spot"]["verbs"], ["answer"])
+        self.assertIn("no questions to start", agent.control.run("4", "begin q0")["error"])
+        self.assertEqual(agent.control.run("5", f"submit q0 {spot['answer']}")["result"], "solved")
+
+    def test_autopilot_starts_questions_only_near_the_end(self):
+        for minutes, earliest, latest in ((45, 500, 600), (8, 300, 480)):
+            sim, world, agent = self.drive(minutes=minutes)
+            spot = next(s for s in sim.spots.values() if s["id"] == "q0")
+            spot["begin"] = True
+            agent.run()
+            self.assertTrue(spot.get("begun"), minutes)
+            self.assertTrue(earliest <= spot["begun_with"] <= latest, (minutes, spot["begun_with"]))
+            self.assertEqual(sim.violations, [])
+
     def test_a_cut_off_command_does_not_leave_the_agent_stuck(self):
         sim, world, agent = self.drive()
         self.assertFalse(agent.control.run("1", "travel 999 999")["ok"])

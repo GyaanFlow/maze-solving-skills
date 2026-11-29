@@ -245,6 +245,8 @@ class MazeSim:
         if self.hidden_cooldown and spot["status"] == "open" and spot["kind"] in ("server", "client"):
             verbs = ["answer"]
         waiting = spot["cooldown_until"] > now and not (self.hidden_cooldown and spot["kind"] in ("server", "client"))
+        if spot.get("begin") and not spot.get("begun") and verbs:
+            verbs = ["begin"]
         out.update(tries_left=spot["tries"] if spot["tries"] < 90 else None, attempts=spot.get("attempts", 0))
         out.update(text="Solve the task.", verbs=verbs, cooldown_until=self._time(spot["cooldown_until"]) if waiting else None)
         if spot["levels_max"] > 1:
@@ -442,6 +444,13 @@ class MazeSim:
                 spot["status"] = "failed"
         result["spot"] = self.view(spot)
         self._ok(cid, result)
+
+    def _cmd_begin(self, cmd: dict) -> None:
+        spot = self.spots.get(self.pos)
+        if not spot or spot.get("id") != cmd.get("spot") or not spot.get("begin") or spot.get("begun"):
+            return self._err(cmd.get("id"), "not_here", "Nothing to start here.")
+        spot["begun"], spot["begun_with"] = True, (self.ends_at - self.clock.now_ms()) / 1000  # seconds that were left
+        self._ok(cmd.get("id"), {"spot": self.view(spot)})
 
     def _cmd_link(self, cmd: dict) -> None:
         spot = self.spots.get(self.pos)

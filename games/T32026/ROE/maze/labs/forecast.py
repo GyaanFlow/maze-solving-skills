@@ -10,6 +10,9 @@ from __future__ import annotations
 import csv
 import io
 import math
+import re
+
+from gameagent.core.protocol import Unavailable
 
 NORMAL = math.sqrt(2 * math.pi)
 
@@ -130,8 +133,48 @@ class Demand:
         return like_proxy(r) + shift, min(0.45, max(0.3, sigma))
 
 
-def make_plan(files: dict, capacity=None) -> list:
+def changed_on(notes: list) -> str:
+    """The date a note says demand changed for good ("On 2026-11-21, a second food court opened..."), or ""."""
+    found = re.search(r"\bOn (\d{4}-\d{2}-\d{2}),", " ".join(str(n) for n in notes or []))
+    return found[1] if found else ""
+
+
+def rescale(history: list, since: str) -> list:
+    """Bring older rows to today's level: per item, sales per visitor after `since` divided by before it."""
+    def rate(rows: list) -> float:
+        visitors = sum(number(r.get("attendance")) for r in rows)
+        return sum(number(r.get("sold")) for r in rows) / visitors if visitors else 0.0
+
+    factors = {}
+    for item in {r["item"] for r in history}:
+        rows = [r for r in history if r["item"] == item]
+        before, after = rate([r for r in rows if r["date"] < since]), rate([r for r in rows if r["date"] >= since])
+        factors[item] = after / before if before and after else 1.0
+    out = []
+    for r in history:
+        if r["date"] < since:
+            factor, sold_out = factors[r["item"]], number(r.get("sold")) >= number(r.get("prepared"), 1e18)
+            sold = round(number(r.get("sold")) * factor)
+            prepared = sold if sold_out else max(sold + 1, round(number(r.get("prepared"), sold + 1) * factor))
+            r = {**r, "sold": str(sold), "prepared": str(prepared)}
+        out.append(r)
+    return out
+
+
+def adjusted(plan: list, feedback: dict, capacity=None) -> list:
+    """Nudge each item by what the check says: lost sales mean too few, waste means too many."""
+    factors = {}
+    for item, row in (feedback.get("by_item") or {}).items():
+        ratio = (number(row.get("lost_sales_margin")) + 50) / (number(row.get("waste_cost")) + 50)
+        factor = 1.15 if ratio > 3 else 1.08 if ratio > 1.6 else 0.87 if ratio < 0.33 else 0.94 if ratio < 0.65 else 1.0
+        factors[item] = min(1.0, factor) if capacity else factor
+    return [{**p, "quantity": max(0, round(p["quantity"] * factors.get(p["item"], 1.0)))} for p in plan]
+
+
+def make_plan(files: dict, capacity=None, since: str = "") -> list:
     history, upcoming = rows_of(files["history_csv"]), rows_of(files["upcoming_csv"])
+    if since:
+        history = rescale(history, since)
     items = {r["item"]: r for r in rows_of(files["items_csv"])}
     demand = Demand(history, {name: number(r.get("price")) for name, r in items.items()})
     wanted = []
@@ -172,6 +215,16 @@ def play_level(client) -> dict:
     task = state.get("task")
     if not task or not state.get("files"):
         return {"level": state.get("level"), "gained": None, "note": "no food stall task is open"}
-    plan = make_plan(state["files"], task.get("capacity"))
+    plan = make_plan(state["files"], task.get("capacity"), changed_on(task.get("notes")))
+    if (state.get("checks") or {}).get("next_cost") == 0:  # the first check of a level is free: use it
+        try:
+            plan = adjusted(plan, client.call("check", {"plan": plan}).get("feedback") or {}, task.get("capacity"))
+        except Unavailable:
+            pass
     result = client.call("submit", {"plan": plan})
+    if result.get("passed") is False:  # below the pass mark the level repeats; skipping reaches the next, which pays more
+        try:
+            client.call("skip")
+        except Unavailable:
+            pass
     return {"level": state.get("level"), "gained": result.get("gained"), "quality": result.get("quality"), "note": str(result.get("message", ""))}
